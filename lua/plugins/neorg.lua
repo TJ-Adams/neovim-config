@@ -28,6 +28,10 @@ end
 -- Global Neorg Journal Keymap
 vim.keymap.set("n", "<leader>njt", "<cmd>Neorg journal today<cr>")
 
+vim.api.nvim_create_user_command("TickTickAuth", function()
+    require("core.ticktick").auth()
+end, { desc = "Authorize TickTick for pulling tasks into the journal" })
+
 vim.api.nvim_create_autocmd("BufEnter", {
     pattern = "*.norg",
     callback = function()
@@ -35,6 +39,9 @@ vim.api.nvim_create_autocmd("BufEnter", {
         vim.keymap.set("n", "<leader>njc", "<cmd>Neorg journal custom<cr>")
         vim.keymap.set("n", "<leader>njf", "<cmd>Neorg journal tomorrow<cr>")
         vim.keymap.set("n", "<leader>njy", "<cmd>Neorg journal yesterday<cr>")
+        vim.keymap.set("n", "<leader>njr", function()
+            require("core.journal_tasks").pull()
+        end, { desc = "Refresh TickTick tasks in this journal entry" })
         vim.keymap.set("n", "<leader>njL", "<cmd>edit journal/life.norg<cr>")
         -- vim.keymap.set("n", "<leader>njY", "<cmd>edit journal/2024/year.norg<cr>")
         vim.keymap.set("n", "<leader>njY", function()
@@ -94,6 +101,7 @@ return {
         -- That `1d` yanks into the unnamed register, which with clipboard=unnamedplus is
         -- the system clipboard. Wrap open_diary (used by today/tomorrow/yesterday/custom,
         -- including the calendar picker) so the clipboard and registers survive.
+        -- The wrapper also hands the opened entry to core.journal_tasks.
         local function patch_journal()
             local journal = require("neorg.core").modules.get_module("core.journal")
             if not journal or journal._clipboard_safe then
@@ -115,6 +123,7 @@ return {
                 if not ok then
                     error(err, 0)
                 end
+                require("core.journal_tasks").on_open(vim.api.nvim_get_current_buf())
             end
             journal._clipboard_safe = true
         end
