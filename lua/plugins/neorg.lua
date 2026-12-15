@@ -25,6 +25,25 @@ local function get_current_quarter()
     return string.format("%02d", current_quarter)
 end
 
+-- Notes live in ~/projects/notes/personal or ~/projects/notes/work, never both
+-- on one machine. Register whichever exists as the Neorg workspace so journal
+-- commands open it no matter what the cwd is.
+local notes_workspaces = {}
+local notes_default
+for _, name in ipairs({ "personal", "work" }) do
+    local dir = vim.fn.expand("~/projects/notes/" .. name)
+    if vim.fn.isdirectory(dir) == 1 then
+        notes_workspaces[name] = dir
+        notes_default = notes_default or name
+    end
+end
+
+--- `edit` a path relative to the notes workspace (falls back to the cwd).
+local function edit_note(path)
+    local root = notes_workspaces[notes_default] or "."
+    vim.cmd.edit(vim.fn.fnameescape(root .. "/" .. path))
+end
+
 -- Global Neorg Journal Keymap
 vim.keymap.set("n", "<leader>njt", "<cmd>Neorg journal today<cr>")
 
@@ -42,28 +61,24 @@ vim.api.nvim_create_autocmd("BufEnter", {
         vim.keymap.set("n", "<leader>njr", function()
             require("core.journal_tasks").pull()
         end, { desc = "Refresh TickTick tasks in this journal entry" })
-        vim.keymap.set("n", "<leader>njL", "<cmd>edit journal/life.norg<cr>")
+        vim.keymap.set("n", "<leader>njL", function()
+            edit_note "journal/life.norg"
+        end)
         -- vim.keymap.set("n", "<leader>njY", "<cmd>edit journal/2024/year.norg<cr>")
         vim.keymap.set("n", "<leader>njY", function()
-            vim.api.nvim_command("edit " .. "journal/" .. get_current_year() .. "/year.norg")
+            edit_note("journal/" .. get_current_year() .. "/year.norg")
         end)
         -- vim.keymap.set("n", "<leader>njw", "<cmd>edit journal/2024/week.norg<cr>")
         vim.keymap.set("n", "<leader>njw", function()
-            vim.api.nvim_command(
-                "edit " .. "journal/" .. get_current_year() .. "/weeks/" .. "w" .. get_current_week() .. ".norg"
-            )
+            edit_note("journal/" .. get_current_year() .. "/weeks/" .. "w" .. get_current_week() .. ".norg")
         end)
         -- vim.keymap.set("n", "<leader>njm", "<cmd>edit journal/2024/month.norg<cr>")
         vim.keymap.set("n", "<leader>njm", function()
-            vim.api.nvim_command(
-                "edit " .. "journal/" .. get_current_year() .. "/months/" .. "m" .. get_current_month() .. ".norg"
-            )
+            edit_note("journal/" .. get_current_year() .. "/months/" .. "m" .. get_current_month() .. ".norg")
         end)
         -- vim.keymap.set("n", "<leader>njq", "<cmd>edit journal/2024/quarter.norg<cr>")
         vim.keymap.set("n", "<leader>njq", function()
-            vim.api.nvim_command(
-                "edit " .. "journal/" .. get_current_year() .. "/quarters/" .. "q" .. get_current_quarter() .. ".norg"
-            )
+            edit_note("journal/" .. get_current_year() .. "/quarters/" .. "q" .. get_current_quarter() .. ".norg")
         end)
 
         -- Keybinds for the calendar module
@@ -91,7 +106,17 @@ return {
             ["core.defaults"] = {},
             ["core.concealer"] = {},
             ["core.keybinds"] = {},
-            ["core.journal"] = {},
+            ["core.dirman"] = {
+                config = {
+                    workspaces = notes_workspaces,
+                    default_workspace = notes_default,
+                },
+            },
+            ["core.journal"] = {
+                config = {
+                    workspace = notes_default,
+                },
+            },
         },
     },
     config = function(_, opts)
