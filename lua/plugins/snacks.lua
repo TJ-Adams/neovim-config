@@ -67,6 +67,65 @@ local function yank_paths(picker, modify)
     vim.fn.setreg(reg, table.concat(paths, "\n"), #paths > 1 and "l" or "c")
 end
 
+-- Snacks never lets a picker list scroll past its last item: the top row is
+-- clamped so the list always fills the window. So zt/zz near the end of the
+-- list (or anywhere in a list shorter than the window) do nothing, where Vim
+-- would scroll past the end of the buffer.
+--
+-- Wrap the list's (internal) `_scroll` to honour `list.overscroll_top`, a
+-- top row past that clamp. The list re-clamps on every render, so the limit
+-- has to persist; it only ever shrinks (Ctrl-E/wheel won't scroll further
+-- past the end, Ctrl-Y/k scroll back) and is dropped once the list is back
+-- in its normal range, e.g. after a new search resets it to the top.
+local function patch_list_overscroll()
+    local List = require("snacks.picker.core.list")
+    if List.overscroll_patched then
+        return
+    end
+    List.overscroll_patched = true
+    local scroll = List._scroll
+    function List:_scroll(to, absolute, render)
+        local limit = self.overscroll_top
+        local maxtop = math.max(self:count() - self:height() + 1, 1)
+        local top = absolute and to or self.top + to
+        if not limit or math.min(top, limit) <= maxtop then
+            self.overscroll_top = nil
+            return scroll(self, to, absolute, render)
+        end
+        local old_top = self.top
+        self.top = math.max(math.min(top, limit), 1)
+        self.overscroll_top = self.top
+        if self.top ~= top then
+            -- Same as snacks at its limits: move the cursor instead.
+            self.cursor = absolute and to or self.cursor + to
+        end
+        local so = self:scrolloff()
+        local last = math.min(self.top + self:height() - 1 - so, self:count())
+        self.cursor = math.max(math.min(self.cursor, last), math.min(self.top + so, last), 1)
+        self.dirty = self.dirty or self.top ~= old_top
+        if render ~= false then
+            self:render()
+        end
+    end
+end
+
+-- zt/zz that may scroll past the end of the list. `rows_above` gives how
+-- many rows to leave above the cursor, from the window height and
+-- 'scrolloff' (snacks zeroes the window's own and keeps it in state).
+local function list_scroll_cursor(rows_above)
+    return function(picker)
+        local list = picker.list
+        local height = list:height()
+        local so = math.min(list.state.scrolloff, math.floor((height - 1) / 2))
+        local top = list.cursor - rows_above(height, so)
+        if top > math.max(list:count() - height + 1, 1) and not list.reverse then
+            patch_list_overscroll()
+            list.overscroll_top = top
+        end
+        list:view(list.cursor, top)
+    end
+end
+
 return {
     "folke/snacks.nvim",
     dependencies = {
@@ -85,6 +144,31 @@ return {
             trash = false,
         },
         picker = {
+            win = {
+                list = {
+                    keys = {
+                        -- The list buffer only holds the visible rows (snacks
+                        -- renders it virtually), so the native scroll commands
+                        -- do nothing useful. Snacks maps zt/zz/zb to its own
+                        -- scroll actions; give the first-non-blank variants
+                        -- the same treatment. zt/zz use the variants below
+                        -- that can scroll past the end of the list, like Vim.
+                        ["zt"] = "list_overscroll_top",
+                        ["z<CR>"] = "list_overscroll_top",
+                        ["zz"] = "list_overscroll_center",
+                        ["z."] = "list_overscroll_center",
+                        ["z-"] = "list_scroll_bottom",
+                    },
+                },
+            },
+            actions = {
+                list_overscroll_top = list_scroll_cursor(function(_, so)
+                    return so
+                end),
+                list_overscroll_center = list_scroll_cursor(function(height)
+                    return math.ceil(height / 2) - 1
+                end),
+            },
             sources = {
                 explorer = {
                     -- Show a `b` flag in the title while the buffers-only
