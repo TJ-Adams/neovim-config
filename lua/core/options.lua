@@ -4,6 +4,9 @@
 -- deprecated version does, minus the notice. Remove once the plugins have
 -- switched (`rg 'vim\.F\.if_nil' ~/.local/share/nvim/lazy` comes up empty).
 vim.F.if_nil = vim.nonnil
+-- Same for vim.F.npcall -> vim.npcall, still called by dropbar. Remove once
+-- `rg 'vim\.F\.npcall' ~/.local/share/nvim/lazy` comes up empty.
+vim.F.npcall = vim.npcall
 
 vim.opt.number = true -- Show line numbers
 vim.opt.relativenumber = true -- Show line numbers relative to current line
