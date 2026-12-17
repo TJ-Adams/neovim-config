@@ -44,6 +44,29 @@ local function edit_note(path)
     vim.cmd.edit(vim.fn.fnameescape(root .. "/" .. path))
 end
 
+-- Yank the text of the task on the cursor line: everything after the
+-- `- ( )` (any list depth or task state), without the surrounding
+-- whitespace -- handy for turning a task into a heading for notes on it.
+-- It's done as a real yank of that span, so it honors a register prefix
+-- (`"a<leader>ty`), yank append mode (`Y`) and the yank highlight.
+local function yank_task_text()
+    local line = vim.api.nvim_get_current_line()
+    local first, last = line:match "^%s*[-~*]+%s+%(.%)%s*()%S.-()%s*$"
+    if not first then
+        vim.notify("Not a task", vim.log.levels.WARN)
+        return
+    end
+    -- Read before `normal! v`, which resets it.
+    local reg = vim.v.register
+    local view = vim.fn.winsaveview()
+    local row = vim.api.nvim_win_get_cursor(0)[1]
+    vim.api.nvim_win_set_cursor(0, { row, first - 1 })
+    vim.cmd "normal! v"
+    vim.api.nvim_win_set_cursor(0, { row, last - 2 })
+    vim.cmd('normal! "' .. reg .. "y")
+    vim.fn.winrestview(view)
+end
+
 -- Global Neorg Journal Keymap
 vim.keymap.set("n", "<leader>njt", "<cmd>Neorg journal today<cr>")
 
@@ -94,6 +117,7 @@ vim.api.nvim_create_autocmd("BufEnter", {
         vim.keymap.set("n", "<leader>th", "<Plug>(neorg.qol.todo-items.todo.task-on-hold)")
         vim.keymap.set("n", "<leader>tp", "<Plug>(neorg.qol.todo-items.todo.task-pending)")
         vim.keymap.set("n", "<leader>tu", "<Plug>(neorg.qol.todo-items.todo.task-undone)")
+        vim.keymap.set("n", "<leader>ty", yank_task_text, { buffer = true, desc = "Yank task text" })
 
     end,
 })
