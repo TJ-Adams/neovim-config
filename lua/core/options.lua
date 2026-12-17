@@ -1,3 +1,10 @@
+-- Neovim 0.14 deprecates vim.F.if_nil for vim.nonnil (it's removed in 0.15),
+-- but plenary, telescope, alpha and others still call it, so every startup
+-- printed the deprecation notice. Point it at vim.nonnil, which is all the
+-- deprecated version does, minus the notice. Remove once the plugins have
+-- switched (`rg 'vim\.F\.if_nil' ~/.local/share/nvim/lazy` comes up empty).
+vim.F.if_nil = vim.nonnil
+
 vim.opt.number = true -- Show line numbers
 vim.opt.relativenumber = true -- Show line numbers relative to current line
 vim.opt.wrap = false -- Don't wrap text
