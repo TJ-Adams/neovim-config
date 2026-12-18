@@ -67,58 +67,61 @@ local function yank_task_text()
     vim.fn.winrestview(view)
 end
 
--- Global Neorg Journal Keymap
+-- Journal keymaps that only open a note (or a calendar) work from anywhere.
 vim.keymap.set("n", "<leader>njt", "<cmd>Neorg journal today<cr>")
+vim.keymap.set("n", "<leader>njc", "<cmd>Neorg journal custom<cr>")
+vim.keymap.set("n", "<leader>njf", "<cmd>Neorg journal tomorrow<cr>")
+vim.keymap.set("n", "<leader>njy", "<cmd>Neorg journal yesterday<cr>")
+vim.keymap.set("n", "<leader>njL", function()
+    edit_note "journal/life.norg"
+end)
+-- vim.keymap.set("n", "<leader>njY", "<cmd>edit journal/2024/year.norg<cr>")
+vim.keymap.set("n", "<leader>njY", function()
+    edit_note("journal/" .. get_current_year() .. "/year.norg")
+end)
+-- vim.keymap.set("n", "<leader>njw", "<cmd>edit journal/2024/week.norg<cr>")
+vim.keymap.set("n", "<leader>njw", function()
+    edit_note("journal/" .. get_current_year() .. "/weeks/" .. "w" .. get_current_week() .. ".norg")
+end)
+-- vim.keymap.set("n", "<leader>njm", "<cmd>edit journal/2024/month.norg<cr>")
+vim.keymap.set("n", "<leader>njm", function()
+    edit_note("journal/" .. get_current_year() .. "/months/" .. "m" .. get_current_month() .. ".norg")
+end)
+-- vim.keymap.set("n", "<leader>njq", "<cmd>edit journal/2024/quarter.norg<cr>")
+vim.keymap.set("n", "<leader>njq", function()
+    edit_note("journal/" .. get_current_year() .. "/quarters/" .. "q" .. get_current_quarter() .. ".norg")
+end)
+
+-- Calendar. select_date() without a callback just shows it.
+vim.keymap.set(
+    "n",
+    "<leader>nc",
+    '<cmd>:lua require"neorg".modules.get_module("core.ui.calendar").select_date({})<cr>'
+)
 
 vim.api.nvim_create_user_command("TickTickAuth", function()
     require("core.ticktick").auth()
 end, { desc = "Authorize TickTick for pulling tasks into the journal" })
 
-vim.api.nvim_create_autocmd("BufEnter", {
-    pattern = "*.norg",
-    callback = function()
-        -- Keybinds for the journal module
-        vim.keymap.set("n", "<leader>njc", "<cmd>Neorg journal custom<cr>")
-        vim.keymap.set("n", "<leader>njf", "<cmd>Neorg journal tomorrow<cr>")
-        vim.keymap.set("n", "<leader>njy", "<cmd>Neorg journal yesterday<cr>")
-        vim.keymap.set("n", "<leader>njr", function()
+-- Keymaps that change the note they're used in only exist in .norg buffers.
+vim.api.nvim_create_autocmd("FileType", {
+    pattern = "norg",
+    callback = function(args)
+        local function map(lhs, rhs, desc)
+            vim.keymap.set("n", lhs, rhs, { buffer = args.buf, desc = desc })
+        end
+
+        map("<leader>njr", function()
             require("core.journal_tasks").pull()
-        end, { desc = "Refresh TickTick tasks in this journal entry" })
-        vim.keymap.set("n", "<leader>njL", function()
-            edit_note "journal/life.norg"
-        end)
-        -- vim.keymap.set("n", "<leader>njY", "<cmd>edit journal/2024/year.norg<cr>")
-        vim.keymap.set("n", "<leader>njY", function()
-            edit_note("journal/" .. get_current_year() .. "/year.norg")
-        end)
-        -- vim.keymap.set("n", "<leader>njw", "<cmd>edit journal/2024/week.norg<cr>")
-        vim.keymap.set("n", "<leader>njw", function()
-            edit_note("journal/" .. get_current_year() .. "/weeks/" .. "w" .. get_current_week() .. ".norg")
-        end)
-        -- vim.keymap.set("n", "<leader>njm", "<cmd>edit journal/2024/month.norg<cr>")
-        vim.keymap.set("n", "<leader>njm", function()
-            edit_note("journal/" .. get_current_year() .. "/months/" .. "m" .. get_current_month() .. ".norg")
-        end)
-        -- vim.keymap.set("n", "<leader>njq", "<cmd>edit journal/2024/quarter.norg<cr>")
-        vim.keymap.set("n", "<leader>njq", function()
-            edit_note("journal/" .. get_current_year() .. "/quarters/" .. "q" .. get_current_quarter() .. ".norg")
-        end)
+        end, "Refresh TickTick tasks in this journal entry")
 
-        -- Keybinds for the calendar module
-        vim.keymap.set(
-            "n",
-            "<leader>nc",
-            '<cmd>:lua require"neorg".modules.get_module("core.ui.calendar").select_date({})<cr>'
-        )
-
-        -- Keybinds for Tasks
-        vim.keymap.set("n", "<leader>tc", "<Plug>(neorg.qol.todo-items.todo.task-cancelled)")
-        vim.keymap.set("n", "<leader>td", "<Plug>(neorg.qol.todo-items.todo.task-done)")
-        vim.keymap.set("n", "<leader>th", "<Plug>(neorg.qol.todo-items.todo.task-on-hold)")
-        vim.keymap.set("n", "<leader>tp", "<Plug>(neorg.qol.todo-items.todo.task-pending)")
-        vim.keymap.set("n", "<leader>tu", "<Plug>(neorg.qol.todo-items.todo.task-undone)")
-        vim.keymap.set("n", "<leader>ty", yank_task_text, { buffer = true, desc = "Yank task text" })
-
+        -- Tasks
+        map("<leader>tc", "<Plug>(neorg.qol.todo-items.todo.task-cancelled)")
+        map("<leader>td", "<Plug>(neorg.qol.todo-items.todo.task-done)")
+        map("<leader>th", "<Plug>(neorg.qol.todo-items.todo.task-on-hold)")
+        map("<leader>tp", "<Plug>(neorg.qol.todo-items.todo.task-pending)")
+        map("<leader>tu", "<Plug>(neorg.qol.todo-items.todo.task-undone)")
+        map("<leader>ty", yank_task_text, "Yank task text")
     end,
 })
 
