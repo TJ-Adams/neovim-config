@@ -133,6 +133,15 @@ return {
             ["core.defaults"] = {},
             ["core.concealer"] = {},
             ["core.keybinds"] = {},
+            ["core.highlights"] = {
+                config = {
+                    highlights = {
+                        -- Escaped characters (`\[`) take the color of the text around them,
+                        -- rather than standing out in yellow (most visible in headings).
+                        modifiers = { escape = "+@none" },
+                    },
+                },
+            },
             ["core.dirman"] = {
                 config = {
                     workspaces = notes_workspaces,
